@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penguin ID System</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; display: flex; flex-direction: column; align-items: center; min-height: 100vh; margin: 0; }
+        
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 500px; margin-top: 50px; }
+        h1 { color: var(--primary); text-align: center; margin-bottom: 1.5rem; }
+        
+        .upload-box { border: 2px dashed #bdc3c7; padding: 2rem; text-align: center; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+        .upload-box:hover { border-color: var(--accent); background: #ecf0f1; }
+        
+        button { width: 100%; background: var(--accent); color: white; padding: 12px; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+        button:hover { background: #2980b9; }
+        
+        #preview { width: 100%; margin-top: 15px; border-radius: 8px; display: none; }
+        
+        #results { margin-top: 20px; }
+        .result-card { background: #e8f6f3; border-left: 5px solid #2ecc71; padding: 10px; margin-bottom: 10px; }
+        .prob-bar { background: #ddd; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 5px; }
+        .prob-fill { background: #2ecc71; height: 100%; }
+        
+        .nav-link { margin-top: 20px; color: #7f8c8d; text-decoration: none; font-size: 0.9rem; }
+        .nav-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1> Penguin Identifier</h1>
+    
+    <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+        <p>Click to upload a penguin photo</p>
+        <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="previewImage(event)">
+    </div>
+    <img id="preview" src="" alt="Image Preview">
+
+    <button onclick="predict()">Identify Species</button>
+
+    <div id="results"></div>
+</div>
+
+<a href="/logs" class="nav-link">View Admin Logs</a>
+
+<script>
+    let base64Image = "";
+
+    function previewImage(event) {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('preview').src = e.target.result;
+                document.getElementById('preview').style.display = 'block';
+                base64Image = e.target.result;
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    async function predict() {
+        if (!base64Image) {
+            alert("Please upload an image first!");
+            return;
+        }
+
+        const btn = document.querySelector("button");
+        btn.innerText = "Analyzing...";
+        btn.disabled = true;
+
+        // --- FIX IS HERE ---
+        // We removed the broken "document.getElementById('locationInput')" line
+        const payload = {
+            "image": base64Image,
+            "location": "Unknown" 
+        };
+        // -------------------
+
+        try {
+            const response = await fetch('/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            displayResults(data.results);
+        } catch (error) {
+            console.error(error);
+            alert("Error connecting to API");
+        } finally {
+            btn.innerText = "Identify Species";
+            btn.disabled = false;
+        }
+    }
+
+    function displayResults(results) {
+        const container = document.getElementById('results');
+        container.innerHTML = "<h3>Analysis Results:</h3>";
+        
+        results.forEach(res => {
+            if (res.probability > 0.01) {
+                const percentage = (res.probability * 100).toFixed(1);
+                const html = `
+                    <div class="result-card">
+                        <div style="display:flex; justify-content:space-between;">
+                            <strong>${res.species}</strong>
+                            <span>${percentage}%</span>
+                        </div>
+                        <div class="prob-bar">
+                            <div class="prob-fill" style="width: ${percentage}%"></div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
